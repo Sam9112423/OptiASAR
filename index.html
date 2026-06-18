@@ -1,0 +1,730 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>OptiASAR — College Review Analyser</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;800&display=swap" rel="stylesheet" />
+<style>
+  /* ── Reset & Variables ───────────────────────────────────────── */
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --ink:    #0d0f14;
+    --paper:  #f5f2ec;
+    --accent: #e05c2a;
+    --teal:   #1a7f74;
+    --gold:   #c9a84c;
+    --muted:  #7a7870;
+    --card:   #fffdf8;
+    --border: #d8d4cc;
+    --pos:    #2a7f4f;
+    --neu:    #7a6f1a;
+    --neg:    #9f2a2a;
+    --radius: 4px;
+    --font-mono: 'Space Mono', monospace;
+    --font-sans: 'Syne', sans-serif;
+  }
+
+  body {
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ── Grid noise texture overlay ────────────────────────────── */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(0,0,0,.025) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,0,0,.025) 1px, transparent 1px);
+    background-size: 32px 32px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* ── Layout ─────────────────────────────────────────────────── */
+  .wrapper { max-width: 1100px; margin: 0 auto; padding: 0 24px; position: relative; z-index: 1; }
+
+  /* ── Header ─────────────────────────────────────────────────── */
+  header {
+    border-bottom: 2px solid var(--ink);
+    padding: 28px 0 20px;
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+
+  .logo-group { display: flex; flex-direction: column; gap: 4px; }
+
+  .logo {
+    font-family: var(--font-sans);
+    font-size: 2rem;
+    font-weight: 800;
+    letter-spacing: -1px;
+    line-height: 1;
+    display: flex;
+    align-items: baseline;
+    gap: 0;
+  }
+  .logo span.accent { color: var(--accent); }
+
+  .tagline {
+    font-family: var(--font-mono);
+    font-size: .65rem;
+    color: var(--muted);
+    letter-spacing: .12em;
+    text-transform: uppercase;
+  }
+
+  .badge {
+    font-family: var(--font-mono);
+    font-size: .6rem;
+    padding: 5px 10px;
+    border: 1.5px solid var(--ink);
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    color: var(--ink);
+    opacity: .6;
+  }
+
+  /* ── Main grid ───────────────────────────────────────────────── */
+  .main-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 24px;
+    margin: 32px 0;
+  }
+  @media (max-width: 720px) { .main-grid { grid-template-columns: 1fr; } }
+
+  /* ── Panel ───────────────────────────────────────────────────── */
+  .panel {
+    background: var(--card);
+    border: 1.5px solid var(--border);
+    border-radius: var(--radius);
+    padding: 24px;
+    position: relative;
+  }
+
+  .panel-label {
+    font-family: var(--font-mono);
+    font-size: .6rem;
+    letter-spacing: .14em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 14px;
+  }
+
+  /* ── Textarea ─────────────────────────────────────────────────── */
+  textarea {
+    width: 100%;
+    min-height: 180px;
+    background: transparent;
+    border: 1.5px solid var(--border);
+    border-radius: var(--radius);
+    padding: 14px;
+    font-family: var(--font-sans);
+    font-size: .93rem;
+    color: var(--ink);
+    resize: vertical;
+    outline: none;
+    transition: border-color .2s;
+    line-height: 1.6;
+  }
+  textarea:focus { border-color: var(--accent); }
+  textarea::placeholder { color: var(--muted); font-size: .88rem; }
+
+  /* ── Aspect selector ─────────────────────────────────────────── */
+  .aspect-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 16px;
+  }
+
+  .asp-btn {
+    font-family: var(--font-mono);
+    font-size: .62rem;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    padding: 6px 12px;
+    border: 1.5px solid var(--border);
+    background: transparent;
+    border-radius: 2px;
+    cursor: pointer;
+    color: var(--muted);
+    transition: all .15s;
+  }
+  .asp-btn:hover { border-color: var(--ink); color: var(--ink); }
+  .asp-btn.active {
+    background: var(--ink);
+    color: var(--paper);
+    border-color: var(--ink);
+  }
+
+  /* ── Submit button ───────────────────────────────────────────── */
+  .submit-btn {
+    margin-top: 18px;
+    width: 100%;
+    padding: 14px;
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    border-radius: var(--radius);
+    font-family: var(--font-sans);
+    font-size: .9rem;
+    font-weight: 600;
+    letter-spacing: .04em;
+    cursor: pointer;
+    transition: background .2s, transform .1s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+  }
+  .submit-btn:hover { background: #c84e20; }
+  .submit-btn:active { transform: scale(.98); }
+  .submit-btn:disabled { background: var(--border); cursor: not-allowed; transform: none; }
+
+  /* Spinner */
+  .spinner {
+    width: 16px; height: 16px;
+    border: 2px solid rgba(255,255,255,.4);
+    border-top-color: #fff;
+    border-radius: 50%;
+    animation: spin .6s linear infinite;
+    display: none;
+  }
+  .submit-btn.loading .spinner { display: block; }
+  .submit-btn.loading .btn-text { opacity: .7; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ── Result panel ────────────────────────────────────────────── */
+  .result-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+
+  /* Sentiment badge */
+  .sentiment-display {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 20px;
+    border-radius: var(--radius);
+    border: 1.5px solid var(--border);
+    background: #fff;
+    transition: all .3s ease;
+  }
+  .sentiment-display.Positive { border-color: var(--pos); }
+  .sentiment-display.Neutral  { border-color: var(--gold); }
+  .sentiment-display.Negative { border-color: var(--neg); }
+
+  .sentiment-icon {
+    font-size: 2.4rem;
+    line-height: 1;
+    min-width: 44px;
+    text-align: center;
+  }
+
+  .sentiment-info { flex: 1; }
+
+  .sentiment-label {
+    font-size: 1.5rem;
+    font-weight: 800;
+    line-height: 1;
+  }
+  .Positive .sentiment-label { color: var(--pos); }
+  .Neutral  .sentiment-label { color: var(--neu); }
+  .Negative .sentiment-label { color: var(--neg); }
+
+  .sentiment-sub {
+    font-family: var(--font-mono);
+    font-size: .65rem;
+    color: var(--muted);
+    margin-top: 5px;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+  }
+
+  .confidence-ring {
+    font-family: var(--font-mono);
+    font-size: 1.2rem;
+    font-weight: 700;
+    color: var(--ink);
+    text-align: right;
+  }
+  .confidence-ring small {
+    display: block;
+    font-size: .55rem;
+    color: var(--muted);
+    letter-spacing: .1em;
+    text-transform: uppercase;
+    font-weight: 400;
+    margin-top: 2px;
+  }
+
+  /* Probability bars */
+  .prob-section .panel-label { margin-bottom: 12px; }
+
+  .prob-bar-item {
+    display: grid;
+    grid-template-columns: 80px 1fr 48px;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 10px;
+  }
+
+  .prob-name {
+    font-family: var(--font-mono);
+    font-size: .65rem;
+    color: var(--muted);
+    letter-spacing: .06em;
+    text-transform: uppercase;
+  }
+
+  .prob-track {
+    height: 8px;
+    background: var(--border);
+    border-radius: 99px;
+    overflow: hidden;
+  }
+
+  .prob-fill {
+    height: 100%;
+    border-radius: 99px;
+    width: 0%;
+    transition: width .6s cubic-bezier(.4,0,.2,1);
+  }
+  .prob-fill.Positive { background: var(--pos); }
+  .prob-fill.Neutral  { background: var(--gold); }
+  .prob-fill.Negative { background: var(--neg); }
+
+  .prob-val {
+    font-family: var(--font-mono);
+    font-size: .68rem;
+    text-align: right;
+    color: var(--ink);
+  }
+
+  /* Aspect tag */
+  .aspect-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-family: var(--font-mono);
+    font-size: .62rem;
+    letter-spacing: .1em;
+    text-transform: uppercase;
+    padding: 5px 10px;
+    border: 1.5px solid var(--teal);
+    color: var(--teal);
+    border-radius: 2px;
+  }
+
+  /* Placeholder state */
+  .placeholder-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+    min-height: 280px;
+    gap: 14px;
+    opacity: .4;
+  }
+  .placeholder-state .big-icon { font-size: 3rem; }
+  .placeholder-state p {
+    font-family: var(--font-mono);
+    font-size: .65rem;
+    letter-spacing: .1em;
+    text-transform: uppercase;
+    text-align: center;
+    line-height: 1.8;
+  }
+
+  /* ── History strip ───────────────────────────────────────────── */
+  .history-section { margin-bottom: 40px; }
+
+  .section-title {
+    font-family: var(--font-mono);
+    font-size: .62rem;
+    letter-spacing: .14em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 14px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .history-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 12px;
+  }
+
+  .history-card {
+    background: var(--card);
+    border: 1.5px solid var(--border);
+    border-radius: var(--radius);
+    padding: 14px;
+    cursor: pointer;
+    transition: border-color .2s, box-shadow .2s;
+    animation: fadeUp .3s ease both;
+  }
+  .history-card:hover { border-color: var(--accent); box-shadow: 0 2px 12px rgba(0,0,0,.06); }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(8px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  .hcard-aspect {
+    font-family: var(--font-mono);
+    font-size: .55rem;
+    letter-spacing: .1em;
+    text-transform: uppercase;
+    color: var(--teal);
+    margin-bottom: 6px;
+  }
+  .hcard-snippet {
+    font-size: .78rem;
+    color: var(--ink);
+    line-height: 1.5;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    margin-bottom: 10px;
+  }
+  .hcard-sentiment {
+    font-family: var(--font-sans);
+    font-size: .72rem;
+    font-weight: 600;
+  }
+  .hcard-sentiment.Positive { color: var(--pos); }
+  .hcard-sentiment.Neutral  { color: var(--neu); }
+  .hcard-sentiment.Negative { color: var(--neg); }
+
+  /* ── Error toast ─────────────────────────────────────────────── */
+  .error-msg {
+    font-family: var(--font-mono);
+    font-size: .72rem;
+    color: var(--neg);
+    padding: 10px 14px;
+    border: 1.5px solid var(--neg);
+    border-radius: var(--radius);
+    background: #fff5f5;
+    display: none;
+    margin-top: 8px;
+  }
+  .error-msg.visible { display: block; }
+
+  /* ── Footer ─────────────────────────────────────────────────── */
+  footer {
+    border-top: 1px solid var(--border);
+    padding: 16px 0;
+    text-align: center;
+    font-family: var(--font-mono);
+    font-size: .58rem;
+    color: var(--muted);
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    margin-top: 8px;
+  }
+
+  /* ── API status dot ──────────────────────────────────────────── */
+  .status-dot {
+    display: inline-block;
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    background: #ccc;
+    margin-right: 6px;
+    vertical-align: middle;
+    transition: background .4s;
+  }
+  .status-dot.online  { background: var(--pos); }
+  .status-dot.offline { background: var(--neg); }
+</style>
+</head>
+<body>
+<div class="wrapper">
+
+  <!-- ── Header ──────────────────────────────────────────────── -->
+  <header>
+    <div class="logo-group">
+      <div class="logo">Opti<span class="accent">ASAR</span></div>
+      <div class="tagline">BiLSTM-GRU · NER-BERT · Multi-Head Attention</div>
+    </div>
+    <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+      <span id="api-status" class="badge">
+        <span class="status-dot" id="dot"></span>
+        Checking API…
+      </span>
+      <span class="badge">College Review Analyser</span>
+    </div>
+  </header>
+
+  <!-- ── Main grid ─────────────────────────────────────────────── -->
+  <div class="main-grid">
+
+    <!-- Left: Input -->
+    <div class="panel">
+      <div class="panel-label">01 — Review Input</div>
+
+      <textarea
+        id="review-input"
+        placeholder="Paste a college review here…&#10;&#10;e.g. The faculty is excellent and very supportive. Placements are decent but the campus infrastructure needs improvement. Fees are on the higher side."
+      ></textarea>
+
+      <div class="aspect-row" id="aspect-row">
+        <!-- Populated by JS -->
+      </div>
+
+      <div class="error-msg" id="error-msg"></div>
+
+      <button class="submit-btn" id="submit-btn" onclick="analyse()">
+        <div class="spinner" id="spinner"></div>
+        <span class="btn-text">Analyse Sentiment</span>
+      </button>
+    </div>
+
+    <!-- Right: Results -->
+    <div class="panel result-panel" id="result-panel">
+      <div class="placeholder-state" id="placeholder">
+        <div class="big-icon">📋</div>
+        <p>Enter a review and click<br/>Analyse Sentiment<br/>to see results</p>
+      </div>
+
+      <!-- Hidden until result arrives -->
+      <div id="result-content" style="display:none; display:flex; flex-direction:column; gap:18px;">
+
+        <div>
+          <div class="panel-label">02 — Detected Aspect</div>
+          <span class="aspect-tag" id="result-aspect">—</span>
+        </div>
+
+        <div class="sentiment-display" id="sentiment-display">
+          <div class="sentiment-icon" id="sentiment-icon">—</div>
+          <div class="sentiment-info">
+            <div class="sentiment-label" id="sentiment-label">—</div>
+            <div class="sentiment-sub" id="sentiment-sub">—</div>
+          </div>
+          <div class="confidence-ring">
+            <span id="confidence-val">—</span>%
+            <small>Confidence</small>
+          </div>
+        </div>
+
+        <div class="prob-section">
+          <div class="panel-label">03 — Class Probabilities</div>
+          <div id="prob-bars"></div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ── History ──────────────────────────────────────────────── -->
+  <div class="history-section" id="history-section" style="display:none;">
+    <div class="section-title">Recent Analyses</div>
+    <div class="history-grid" id="history-grid"></div>
+  </div>
+
+  <footer>
+    OptiASAR · Aspect-Based Sentiment Analysis of College Reviews ·
+    BiLSTM-GRU + NER-BERT + Multi-Head Self-Attention
+  </footer>
+
+</div>
+
+<script>
+/* ── Config ──────────────────────────────────────────────────── */
+const API = 'http://localhost:8000';
+
+const ASPECTS = ['auto','academics','placement','campus','fees','student_life','overall'];
+const ASPECT_LABELS = {
+  auto: '✦ Auto-Detect',
+  academics: '🎓 Academics',
+  placement: '💼 Placement',
+  campus: '🏫 Campus',
+  fees: '💰 Fees',
+  student_life: '🎉 Student Life',
+  overall: '⭐ Overall'
+};
+
+const ICONS = { Positive: '😊', Neutral: '😐', Negative: '😟' };
+const COLOR_CLASS = { Positive: 'Positive', Neutral: 'Neutral', Negative: 'Negative' };
+
+let selectedAspect = 'auto';
+let history = [];
+
+/* ── Build aspect buttons ──────────────────────────────────── */
+const row = document.getElementById('aspect-row');
+ASPECTS.forEach(asp => {
+  const btn = document.createElement('button');
+  btn.className = 'asp-btn' + (asp === 'auto' ? ' active' : '');
+  btn.textContent = ASPECT_LABELS[asp];
+  btn.dataset.asp = asp;
+  btn.onclick = () => {
+    document.querySelectorAll('.asp-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    selectedAspect = asp;
+  };
+  row.appendChild(btn);
+});
+
+/* ── API health check ─────────────────────────────────────── */
+async function checkHealth() {
+  const dot   = document.getElementById('dot');
+  const label = document.getElementById('api-status');
+  try {
+    const r = await fetch(`${API}/health`, { signal: AbortSignal.timeout(3000) });
+    if (r.ok) {
+      dot.className = 'status-dot online';
+      label.innerHTML = '<span class="status-dot online"></span>API Online';
+    } else { throw new Error(); }
+  } catch {
+    dot.className = 'status-dot offline';
+    label.innerHTML = '<span class="status-dot offline"></span>API Offline';
+  }
+}
+checkHealth();
+setInterval(checkHealth, 15000);
+
+/* ── Analyse ──────────────────────────────────────────────── */
+async function analyse() {
+  const review = document.getElementById('review-input').value.trim();
+  const errEl  = document.getElementById('error-msg');
+
+  errEl.classList.remove('visible');
+
+  if (!review) {
+    errEl.textContent = 'Please enter a review before analysing.';
+    errEl.classList.add('visible');
+    return;
+  }
+
+  setLoading(true);
+
+  try {
+    const res = await fetch(`${API}/predict`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ review, aspect: selectedAspect })
+    });
+
+    if (!res.ok) {
+      const data = await res.json();
+      throw new Error(data.detail || 'API error');
+    }
+
+    const data = await res.json();
+    showResult(data, review);
+    addHistory(data, review);
+
+  } catch (e) {
+    errEl.textContent = e.message.includes('fetch')
+      ? 'Cannot reach API. Make sure api.py is running: python api.py'
+      : `Error: ${e.message}`;
+    errEl.classList.add('visible');
+  } finally {
+    setLoading(false);
+  }
+}
+
+/* ── Show result ─────────────────────────────────────────── */
+function showResult(data, review) {
+  document.getElementById('placeholder').style.display = 'none';
+  const content = document.getElementById('result-content');
+  content.style.display = 'flex';
+
+  const s = data.sentiment;
+
+  // Aspect
+  document.getElementById('result-aspect').textContent =
+    (ASPECT_LABELS[data.aspect] || data.aspect).replace(/^.+ /, '') + '  ' + (data.detected_aspect !== data.aspect ? '(auto-detected)' : '');
+
+  // Sentiment display
+  const sd = document.getElementById('sentiment-display');
+  sd.className = `sentiment-display ${s}`;
+
+  document.getElementById('sentiment-icon').textContent  = ICONS[s] || '•';
+  document.getElementById('sentiment-label').textContent = s;
+  document.getElementById('sentiment-sub').textContent   =
+    `${data.aspect} · ${data.confidence}% confidence`;
+  document.getElementById('confidence-val').textContent  = data.confidence;
+
+  // Probability bars
+  const bars = document.getElementById('prob-bars');
+  bars.innerHTML = '';
+  const probs = data.probabilities;
+  Object.entries(probs).forEach(([cls, pct]) => {
+    bars.innerHTML += `
+      <div class="prob-bar-item">
+        <div class="prob-name">${cls}</div>
+        <div class="prob-track">
+          <div class="prob-fill ${cls}" id="fill-${cls}" style="width:0%"></div>
+        </div>
+        <div class="prob-val">${pct}%</div>
+      </div>`;
+  });
+
+  // Animate bars after paint
+  requestAnimationFrame(() => {
+    Object.entries(probs).forEach(([cls, pct]) => {
+      const el = document.getElementById(`fill-${cls}`);
+      if (el) el.style.width = `${pct}%`;
+    });
+  });
+}
+
+/* ── History card ─────────────────────────────────────────── */
+function addHistory(data, review) {
+  history.unshift({ data, review });
+  if (history.length > 8) history.pop();
+
+  const section = document.getElementById('history-section');
+  const grid    = document.getElementById('history-grid');
+  section.style.display = 'block';
+  grid.innerHTML = '';
+
+  history.forEach(({ data: d, review: r }, idx) => {
+    const card = document.createElement('div');
+    card.className = 'history-card';
+    card.style.animationDelay = `${idx * 40}ms`;
+    card.innerHTML = `
+      <div class="hcard-aspect">${d.aspect}</div>
+      <div class="hcard-snippet">${r}</div>
+      <div class="hcard-sentiment ${d.sentiment}">${ICONS[d.sentiment]} ${d.sentiment} · ${d.confidence}%</div>`;
+    card.onclick = () => {
+      document.getElementById('review-input').value = r;
+      showResult(d, r);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+    grid.appendChild(card);
+  });
+}
+
+/* ── Loading state ────────────────────────────────────────── */
+function setLoading(on) {
+  const btn = document.getElementById('submit-btn');
+  btn.disabled = on;
+  btn.classList.toggle('loading', on);
+}
+
+/* ── Enter key submits ────────────────────────────────────── */
+document.getElementById('review-input').addEventListener('keydown', e => {
+  if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) analyse();
+});
+</script>
+</body>
+</html>
